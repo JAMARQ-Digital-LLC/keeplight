@@ -76,7 +76,7 @@ Agent-facing working state. The plan page is the owner-facing view; this file ho
 
 ## Next Up
 
-Order (2026-11-18, set when the section was added for the fleet main-build task; B to E added the same day from the stage 05 handoff of 2026-11-14, in the recommended order, the default the owner chose on 2026-11-18; the owner may reorder): B, C, D, E. A (main builds for Atlas's Reinstall) was done 2026-11-18 in PR #35.
+Order (2026-11-29; B to E kept in the owner's 2026-11-18 order, F to K added worst-first from the 2026-11-29 codebase review against `b95434a`; the owner may reorder): B, C, D, E, F, G, H, I, J, K. A (main builds for Atlas's Reinstall) was done 2026-11-18 in PR #35.
 
 ### B. Stage 06, the case map
 
@@ -93,6 +93,30 @@ Test OpenRGB 1.1 on JASON-PC with the owner, then add it to the tested list so K
 ### E. Stage 07, effects
 
 Choose a device's own effects, such as breathing and rainbow, and keep them like colors. After the case map, as planned. Brief: `docs/feature-briefs/effects.md`
+
+### F. Harden installer, updater, and packaging
+
+Resolve `%SystemRoot%\System32\msiexec.exe` before `ShellExecuteExW` elevation, close the verify-to-run TOCTOU window, pass `--disable` to `curl.exe`, fix pre-release version comparison and `OpenServiceW` error mapping, harden update-feed URL/SHA-256 checks, align `installer.iss` elevation/registry behavior, and dispose `ZipArchive` in `package.ps1`. Brief: `docs/feature-briefs/audit-installer-updater.md`
+
+### G. Fix keeper shutdown races, log safety, and CLI argument handling
+
+Replace background-thread `process::exit(0)` in `keeper_stop::listen` with cooperative shutdown and tray cleanup, wait for `SingleInstance` mutex release when toggling sign-in off, make `keeper.log` writes locked/atomic, and fix `keeplight-cli` flag parsing (`--request --yes`, dropped short flags/extra args, double JSON output on `set-color all`). Brief: `docs/feature-briefs/audit-keeper-cli.md`
+
+### H. Harden OpenRGB SDK client and keep/restore paths
+
+Bound `mode.colors_min` allocation, reconnect on `SdkError` and check `header.device` in `put_back_all`, connect before mutating `setup.json` in `stop_keeping`, retry all resolved loopback addresses once (fixing IPv6-first `localhost` and DNS TOCTOU), cap `Client::receive` under `SetupLock`, check `u16` wire lengths and `Rgb::from_hex`, and add protocol `< 3` / `MAX_PAYLOAD` tests. Brief: `docs/feature-briefs/audit-openrgb-keep.md`
+
+### I. Tighten scratch guards and agent engine checks
+
+Fix `build.rs` `.git` directory check for source archives, close `scratch::resolve` `..`/relative and unset-env bypasses, align dev `KEEPLIGHT_NETWORK=live` behavior with docs, pair `location`+`name` in `agent::find()`, validate caller/color before writing plans in `set_everything`, check `Fit::Incompatible` in `PutBack`/`KeepAsBefore`, and hash `zones`/`modes` in `device_state()`. Brief: `docs/feature-briefs/audit-scratch-agent.md`
+
+### J. Fix window UI state races, accessibility, and arg handling
+
+Drain queued worker commands before clearing `Ui.busy`, preserve `ColorPicker` zone selection across 3 s polls, fix `DeviceRowView` zone layout/accessibility and pass zone by index, guard `ColorPicker`/`ColorDot` with `Ui.busy` and keyboard activation, reject extra GUI CLI args, and test `run_command`. Brief: `docs/feature-briefs/audit-ui.md`
+
+### K. Sync upstream agent-kit fixes and stale safety docs
+
+Re-copy `crates/core/src/agent_kit/` (and `agent-kit.sha256`) once upstream `jamarq-agent-kit` fixes land for `Redactor::from_env`, `Places::from_env`, `PlanStore::prune`, `write_atomic`, `read_check`, and `Server::handle`, and update stale network/CLI-gate claims in `README.md`, `CONTRIBUTING.md`, and `deny.toml`. Brief: `docs/feature-briefs/audit-kit-docs.md`
 
 ## Context Compaction Checklist
 
