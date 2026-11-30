@@ -1,0 +1,21 @@
+# Tighten scratch guards and agent engine checks
+
+Review findings (verified against `b95434a`) covering dev/scratch identity guards (`crates/core/build.rs`, `crates/core/src/scratch.rs`) and the `core::agent::Engine` plan/apply/recheck logic (`crates/core/src/agent.rs`).
+
+## Findings
+
+1. **`build.rs` treats a source archive without `.git` as a release build** (`crates/core/build.rs:12-14`, medium): checking `!root.join(".git").is_file()` instead of `root.join(".git").is_dir()` assigns `KEEPLIGHT_IDENTITY=release` to release builds made from an unpacked tarball without `.git`, contradicting `README.md:48` and `CONTRIBUTING.md:34`.
+2. **`scratch::resolve` returns uncanonicalized paths when `file_name()` is `None`** (`crates/core/src/scratch.rs:158,177,227-233`, medium): paths ending in `..` or relative paths reaching `""` return uncanonicalized, while `Env::check` only bans relative paths and `..` under `if self.scratch`, allowing dev builds to bypass `is_within`.
+3. **Dev builds allow live downloads/update checks under `KEEPLIGHT_NETWORK=live`** (`crates/core/src/installer.rs:49-51`, `crates/core/src/scratch.rs:98-104`, medium/low): `installer::live()` and `scratch::live_network()` return `true` for dev builds when `KEEPLIGHT_NETWORK=live`, contradicting `README.md:48`, `CONTRIBUTING.md:34,46`, and `crates/core/src/update.rs:64` (which state a dev app never checks for updates or downloads). Either gate live network strictly to release builds or align the documented rule if dev live-testing is intentional.
+4. **`agent::find()` matches empty or duplicate `location` strings** (`crates/core/src/agent.rs:461-468,744,805`, medium): `find()` matches `d.location == wanted` without rejecting empty strings or pairing with `d.name`, and `apply()` recheck and `set_everything()` pass `location` alone, risking misrouting or failure on devices with empty or duplicate locations.
+5. **`Engine::set_everything` writes orphaned plans before caller/color validation** (`crates/core/src/agent.rs:798-827`, medium): `set_everything` neither authorizes the caller nor validates the color before looping, so unauthorized non-window callers write an orphaned plan file at line 810 or return `Ok(Everything)` when zero devices can be planned.
+6. **`PutBack` and `KeepAsBefore` skip `Fit::Incompatible` checks** (`crates/core/src/agent.rs:501-506,519-524`, medium): `check()` never tests `k.fit(device)` for `Fit::Incompatible`, so `perform()` silently skips sending, logs `Info`, journals the unexecuted send, and `KeepAsBefore` saves the incompatible entry back into `setup.devices`.
+7. **Scratch folder guards fail open when `LOCALAPPDATA`/`APPDATA` are unset** (`crates/core/src/scratch.rs:67-68,157,184`, low): reading profile roots only from environment variables allows guards to pass when the environment is cleared (e.g. `env_clear()`). Fail closed or resolve via Windows Known Folder APIs.
+8. **`device_state()` omits `zones` and `modes` from plan precondition hash** (`crates/core/src/agent.rs:372-374`, low): hashing only `d.active()` and `d.colors` misses a zone-size or mode-table change that preserves total LED count and colors.
+9. **Scratch and agent test gaps** (`crates/core/src/scratch.rs:398-606`, `crates/app/src/platform.rs:264-265`, `crates/core/src/agent.rs:389,700,750-755,841,862-874,947-1277`, low): scratch tests never exercise real on-disk directories, symlinks/junctions, 8.3 short names, or `crates/app` call sites; agent tests leave `perform` error branches, `Precondition::file`, recheck mismatch, and `SCRATCH_REFUSED` mapping untested.
+
+## Done when
+
+- `build.rs` requires `.git` to be a directory for release identity, `scratch::resolve` and `Env::check` reject `..`/relative bypasses and unset profile roots fail closed, and dev `KEEPLIGHT_NETWORK=live` behavior matches the docs.
+- `agent::find()` pairs `location` with `name` (rejecting empty locations), `set_everything` validates caller and color before creating plans, `PutBack`/`KeepAsBefore` reject `Fit::Incompatible`, and `device_state()` hashes `zones` and `modes`.
+- Unit tests cover real-filesystem scratch checks, app scratch call sites, and the untested `Engine` precondition/recheck/perform paths.
