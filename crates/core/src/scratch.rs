@@ -529,12 +529,14 @@ mod tests {
     fn the_kits_shared_rules_apply_too() {
         // Another app's folder under %LOCALAPPDATA% or %APPDATA% on any
         // profile, not only the one this run was given.
-        for bad in ["/Users/someone/AppData/Local/Other App/data", "/Users/someone/AppData/Roaming/x"] {
-            let env = Env { data_dir: Some(PathBuf::from(bad)), ..scratch() };
+        // Full paths on the temp folder's drive (`C:\` on Windows, `/` elsewhere).
+        let root = std::env::temp_dir().ancestors().last().unwrap().to_path_buf();
+        for bad in ["Users/someone/AppData/Local/Other App/data", "Users/someone/AppData/Roaming/x"] {
+            let env = Env { data_dir: Some(root.join(bad)), ..scratch() };
             assert!(refused(&env).contains("installed apps keep their data"), "{bad}");
         }
         // The real apps' settings.
-        let env = Env { data_dir: Some(PathBuf::from("/Users/someone/.config/jamarq/keeplight")), ..scratch() };
+        let env = Env { data_dir: Some(root.join("Users/someone/.config/jamarq/keeplight")), ..scratch() };
         assert!(refused(&env).contains(".config/jamarq"));
         // A folder named like the installed app's, even in the temp folder.
         let named = std::env::temp_dir().join(format!("kit-{}", std::process::id())).join("Keeplight").join("data");
