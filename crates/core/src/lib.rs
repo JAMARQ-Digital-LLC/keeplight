@@ -21,6 +21,10 @@ pub mod lit_by;
 pub mod mcp_server;
 pub mod paths;
 pub mod scratch;
+// The app kit's scratch guard, copied byte-identical (scratch-guard.sha256).
+// Never edit it here: `scratch_guard::tests::this_copy_matches_its_record` fails.
+#[rustfmt::skip]
+mod scratch_guard;
 pub mod sdk;
 pub mod settings;
 pub mod update;

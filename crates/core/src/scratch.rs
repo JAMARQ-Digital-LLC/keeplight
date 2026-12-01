@@ -13,10 +13,18 @@
 //! or %LOCALAPPDATA% outside the temp folder; an OpenRGB that isn't named,
 //! isn't on loopback or is the real port 6742; a startup entry that isn't a
 //! test name; and `KEEPLIGHT_NETWORK=live`.
+//!
+//! The rules every JAMARQ app shares come from the app kit's scratch guard
+//! (`scratch_guard`, copied unchanged; [`Env::check`] runs its `resolve` last):
+//! a dev or scratch run never uses a folder named `Keeplight`, and scratch
+//! keeps the data folder out of `%APPDATA%`, `%LOCALAPPDATA%` (its `Temp`
+//! aside) and `~/.config/jamarq`. This file adds what only Keeplight has:
+//! OpenRGB's address, the startup entry and the private data folder.
 
 use std::net::ToSocketAddrs;
 use std::path::{Component, Path, PathBuf};
 
+use crate::scratch_guard::{self, Identity, Platform};
 use crate::sdk::DEFAULT_ADDRESS;
 
 /// The release app's folder and startup entry name.
@@ -25,6 +33,11 @@ pub const RELEASE_NAME: &str = "Keeplight";
 pub const DEV_NAME: &str = "Keeplight Dev";
 /// OpenRGB's real SDK port, which only the release app uses by default.
 pub const REAL_PORT: u16 = 6742;
+
+/// The release app's id for the kit's scratch guard. Windows has no bundle
+/// id; this names the app the way the Mac apps' ids do and never changes.
+const RELEASE_ID: &str = "com.jamarq.keeplight";
+const DEV_ID: &str = "com.jamarq.keeplight.dev";
 
 /// Whether this binary is the release app (`build.rs`).
 pub fn is_release_build() -> bool {
@@ -194,7 +207,37 @@ impl Env {
             }
         }
         self.may_write_startup()?;
-        self.may_connect(&self.openrgb())
+        self.may_connect(&self.openrgb())?;
+        self.kit_check()
+    }
+
+    /// The app kit's shared rules for the data folder and the variables, on
+    /// top of the checks above. Scratch is this file's decision, passed on as
+    /// `KEEPLIGHT_SCRATCH=1`; the data folder is `KEEPLIGHT_DATA_DIR` or the
+    /// older `KEEPLIGHT_DATA`. The release folder's name is the legacy
+    /// folder, so a dev or scratch run refuses any data folder through a
+    /// folder called `Keeplight`.
+    fn kit_check(&self) -> Result<(), Refused> {
+        let id = Identity {
+            name: RELEASE_NAME,
+            prefix: "KEEPLIGHT",
+            release_id: RELEASE_ID,
+            app_id: if self.release { RELEASE_ID } else { DEV_ID },
+            legacy_folders: &[RELEASE_NAME],
+        };
+        let get = |key: &str| -> Option<String> {
+            match key.strip_prefix("KEEPLIGHT_")? {
+                "SCRATCH" => self.scratch.then(|| "1".to_string()),
+                "DATA_DIR" => self.data_dir.as_ref().map(|d| d.to_string_lossy().into_owned()),
+                "NETWORK" => self.network.clone(),
+                "SECRETS" => self.secrets.clone(),
+                _ => None,
+            }
+        };
+        let platform = self.data();
+        scratch_guard::resolve(&id, &get, &Platform { data_dir: &platform, cache_dir: None }, false)
+            .map(|_| ())
+            .map_err(Refused)
     }
 }
 
@@ -480,6 +523,37 @@ mod tests {
         let local = s.local_app_data.clone().unwrap();
         let env = Env { temp: local.join("Temp"), data_dir: Some(local.join("Temp").join("k")), ..scratch() };
         assert_eq!(env.check(), Ok(()));
+    }
+
+    #[test]
+    fn the_kits_shared_rules_apply_too() {
+        // Another app's folder under %LOCALAPPDATA% or %APPDATA% on any
+        // profile, not only the one this run was given.
+        for bad in ["/Users/someone/AppData/Local/Other App/data", "/Users/someone/AppData/Roaming/x"] {
+            let env = Env { data_dir: Some(PathBuf::from(bad)), ..scratch() };
+            assert!(refused(&env).contains("installed apps keep their data"), "{bad}");
+        }
+        // The real apps' settings.
+        let env = Env { data_dir: Some(PathBuf::from("/Users/someone/.config/jamarq/keeplight")), ..scratch() };
+        assert!(refused(&env).contains(".config/jamarq"));
+        // A folder named like the installed app's, even in the temp folder.
+        let named = std::env::temp_dir().join(format!("kit-{}", std::process::id())).join("Keeplight").join("data");
+        let env = Env { data_dir: Some(named.clone()), ..scratch() };
+        assert!(refused(&env).contains("installed Keeplight"));
+        // A dev build never uses it either, scratch or not.
+        let dev = Env { scratch: false, data_dir: Some(named), ..scratch() };
+        assert!(refused(&dev).contains("dev build"));
+        // The release build keeps its own folder.
+        let release = Env {
+            release: true,
+            scratch: false,
+            data_dir: None,
+            openrgb: None,
+            network: None,
+            startup_name: None,
+            ..scratch()
+        };
+        assert_eq!(release.kit_check(), Ok(()));
     }
 
     #[test]
