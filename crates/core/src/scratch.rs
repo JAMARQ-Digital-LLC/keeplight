@@ -536,8 +536,8 @@ mod tests {
             assert!(refused(&env).contains("installed apps keep their data"), "{bad}");
         }
         // The real apps' settings.
-        let env = Env { data_dir: Some(root.join("Users/someone/.config/jamarq/keeplight")), ..scratch() };
-        assert!(refused(&env).contains(".config/jamarq"));
+        let env = Env { data_dir: Some(root.join("Users/someone/.config/jamarq/other-app")), ..scratch() };
+        assert!(refused(&env).contains("under ~/.config/jamarq"));
         // A folder named like the installed app's, even in the temp folder.
         let named = std::env::temp_dir().join(format!("kit-{}", std::process::id())).join("Keeplight").join("data");
         let env = Env { data_dir: Some(named.clone()), ..scratch() };
