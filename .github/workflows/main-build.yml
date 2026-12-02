@@ -29,14 +29,25 @@ concurrency:
 jobs:
   package:
     name: Package
-    runs-on: windows-latest
+    # Pinned, not -latest, like ci.yml's verify job.
+    runs-on: windows-2025
     timeout-minutes: 40
     steps:
       - name: Check out repository
         uses: actions/checkout@v7
 
+      # rust-toolchain.toml pins the fleet's Rust, as in ci.yml's verify job.
       - name: Install Rust
-        uses: dtolnay/rust-toolchain@stable
+        shell: pwsh
+        run: |
+          rustup toolchain install
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          rustc --version
+
+      - name: Install just
+        uses: taiki-e/install-action@v2
+        with:
+          tool: just
 
       - name: Install Inno Setup
         shell: pwsh
@@ -44,6 +55,11 @@ jobs:
           if (-not (Get-Command iscc -ErrorAction SilentlyContinue) -and -not (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) {
             choco install innosetup --no-progress -y
           }
+
+      # The version agrees in Cargo.toml, every member crate and Cargo.lock
+      # (scripts/release-check.ps1), before anything is built.
+      - name: just release-check
+        run: just release-check
 
       - name: Test
         run: cargo test --workspace --locked
