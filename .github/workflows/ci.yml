@@ -94,13 +94,16 @@ jobs:
             echo "Docs only: the required jobs are skipped."
           fi
 
-  build:
-    name: Lint, test, and build
+  # The fleet's job names (agentic-instructions docs/desktop-app-standard.md,
+  # section 9): `verify` runs `just verify`, the same command as on a PC,
+  # then the smoke test that needs the Windows desktop.
+  verify:
+    name: verify
     needs: changes
     if: ${{ !cancelled() && (needs.changes.result != 'success' || (github.event.pull_request.draft != true && needs.changes.outputs.code != 'false')) }}
     # GitHub-hosted on purpose: this repository is public, and self-hosted
-    # runners must not run code from pull requests.
-    runs-on: windows-latest
+    # runners must not run code from pull requests. Pinned, not -latest.
+    runs-on: windows-2025
     timeout-minutes: 40
     steps:
       # A job skipped because `changes` failed would count as passing, so a
@@ -115,28 +118,26 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@v7
 
+      # rust-toolchain.toml pins the fleet's Rust, with clippy and rustfmt.
       - name: Install Rust
-        uses: dtolnay/rust-toolchain@stable
+        shell: pwsh
+        run: |
+          rustup toolchain install
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          rustc --version
+
+      - name: Install just
+        uses: taiki-e/install-action@v2
         with:
-          components: rustfmt, clippy
+          tool: just
 
       - name: Cache cargo
         uses: Swatinem/rust-cache@v2
 
-      - name: Format
-        run: cargo fmt --all -- --check
-
-      - name: Clippy
-        run: cargo clippy --workspace --all-targets --locked -- -D warnings
-
-      - name: Test
-        run: cargo test --workspace --locked
-
-      - name: Release build
-        run: cargo build --release --locked -p keeplight -p keeplight-cli
-
-      - name: Build the fake OpenRGB server for the smoke test
-        run: cargo build --release --locked -p keeplight-core --features testing --example fake-openrgb
+      # Format, clippy -D warnings, tests, release-check, the release build
+      # and the fake OpenRGB server for the smoke test, in scratch.
+      - name: just verify
+        run: just verify
 
       - name: Report binary size
         shell: pwsh
@@ -153,8 +154,19 @@ jobs:
         shell: pwsh
         run: ./scripts/smoke-mouse-clicks.ps1
 
+      # The window's pictures from the smoke test, pass or fail: the start
+      # and end of the run and any failed check.
+      - name: Upload smoke screenshots
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: smoke-screenshots
+          path: ${{ runner.temp }}/smoke
+          if-no-files-found: ignore
+          retention-days: 7
+
   security:
-    name: Dependency policy
+    name: security
     needs: changes
     if: ${{ !cancelled() && (needs.changes.result != 'success' || (github.event.pull_request.draft != true && needs.changes.outputs.code != 'false')) }}
     runs-on: ubuntu-latest

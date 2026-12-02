@@ -36,7 +36,7 @@ Tests against a fake server hold this, including `put_back_all_restores_every_ke
 
 ## Written by the app
 
-- The data folder, `%LOCALAPPDATA%\Keeplight` (`Keeplight Dev` for a dev build), or `KEEPLIGHT_DATA_DIR` (older name `KEEPLIGHT_DATA`) when set. Each front end limits it to the current user when it starts: one inherited access entry, nothing from the parent folder.
+- The data folder, `%LOCALAPPDATA%\Keeplight` (`Keeplight Dev` for a dev build), or `KEEPLIGHT_DATA_DIR` (older name `KEEPLIGHT_DATA`) when set. A dev build or scratch run refuses a data folder through a folder named `Keeplight`, and a scratch run one under `%APPDATA%`, `%LOCALAPPDATA%` (its `Temp` aside) or `~/.config/jamarq` (`core::scratch`, with the app kit's `scratch-guard`). Each front end limits it to the current user when it starts: one inherited access entry, nothing from the parent folder.
 - `setup.json` in it: the devices you pressed **Keep this** on, each with its product name, location, light count, mode and colors, plus what each device you stopped keeping was kept as. Written through a temporary file and a rename. A setup Keeplight can't read is never saved over; the window says so and turns Keep and Put back off.
 - `plans\<16 hex digits>.json`: plans from the command line and AI tools, deleted when applied or once expired. `journal.jsonl` and `logs\keeplight-YYYY-MM-DD.jsonl`: see "Changes from AI tools" above. `settings.json` also holds `aiChanges`.
 - `setup.lock` beside it: an empty file the window and the keeper lock while they change the setup or send a kept setup, so a device you stopped keeping can't be put back by a keeper run that read the setup earlier.

@@ -38,11 +38,11 @@ Colors work per device, per zone (the zone picker above) and for everything at o
 
 ## Build from source
 
-You need the Rust toolchain (stable, MSVC), Visual Studio Build Tools, and OpenRGB running with its SDK server on (the OpenRGB service has it on).
+You need Rust (MSVC; `rust-toolchain.toml` pins the version), Visual Studio Build Tools, PowerShell 7, [`just`](https://github.com/casey/just), and OpenRGB running with its SDK server on (the OpenRGB service has it on).
 
 ```powershell
-cargo test --workspace
-cargo run -p keeplight
+just verify
+just dev
 ```
 
 A build from source is the dev app, apart from a release build from a full checkout (the installer's): it keeps its files in `%LOCALAPPDATA%\Keeplight Dev`, uses the startup entry `Keeplight Dev`, never checks for updates or downloads, and refuses the real OpenRGB on 127.0.0.1:6742 unless `KEEPLIGHT_NETWORK=live` is set. `cargo test` and `cargo run` also start in scratch mode (`.cargo/config.toml`), which needs a fake OpenRGB and a throwaway folder; see [CONTRIBUTING.md](CONTRIBUTING.md#dev-builds-and-scratch-mode).

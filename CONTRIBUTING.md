@@ -18,16 +18,17 @@ Keeplight is built for one PC (see the README), so a report about hardware it ha
 
 ## Working on it
 
-You need the Rust toolchain (stable, MSVC) and Visual Studio Build Tools. OpenRGB is needed only to try a build on real lights.
+You need Rust (MSVC; `rust-toolchain.toml` pins the fleet's version, 1.100.0, with clippy and rustfmt, and rustup installs it on first use), Visual Studio Build Tools, PowerShell 7 and [`just`](https://github.com/casey/just). OpenRGB is needed only to try a build on real lights.
 
 ```powershell
-cargo fmt --all
-cargo clippy --workspace --all-targets -- -D warnings
-cargo test --workspace
-cargo build --release -p keeplight
+just verify           # format check, clippy -D warnings, tests, release-check, release builds, in scratch
+just verify-scratch   # the same from a clean environment, then the mouse-click smoke test
+just dev              # the window as the dev app
 ```
 
-CI runs all of these on every pull request, plus `cargo deny check`. `cargo deny` bans HTTP and TLS crates, tokio, and the GPL-2.0-only OpenRGB crates, and rejects yanked or vulnerable ones. Both CI checks must pass before a pull request can merge. A pull request that changes only root Markdown, Markdown under `docs/` or `LICENSE` skips both checks, which then pass as skipped; a `.github/` change always runs them.
+`just verify` (`scripts/verify.ps1`) is what CI's `verify` check runs; it sets `KEEPLIGHT_SCRATCH=1`, the network offline, secrets in memory and a throwaway data folder itself. `just release-check` checks that the version agrees in `Cargo.toml`, every crate and `Cargo.lock`; `just build-desktop` and `just package-desktop` build and package as the release does. The names are the fleet's (agentic-instructions `docs/desktop-app-standard.md`, section 4), with `-` for the standard's `:`, which just can't use.
+
+CI's `security` check runs `cargo deny check`, which bans HTTP and TLS crates, tokio, and the GPL-2.0-only OpenRGB crates, and rejects yanked or vulnerable ones. Both `verify` and `security` must pass before a pull request can merge. A pull request that changes only root Markdown, Markdown under `docs/` or `LICENSE` skips both checks, which then pass as skipped; a `.github/` change always runs them.
 
 ### Dev builds and scratch mode
 
@@ -37,11 +38,13 @@ A debug build, or any build from a git worktree, is the dev app (`crates/core/bu
 
 | Variable | In scratch |
 | --- | --- |
-| `KEEPLIGHT_DATA_DIR` | A full path to a throwaway folder, not under `%APPDATA%` or `%LOCALAPPDATA%` except the temp folder. `KEEPLIGHT_DATA` is its older name and still works. |
+| `KEEPLIGHT_DATA_DIR` | A full path to a throwaway folder, not under `%APPDATA%` or `%LOCALAPPDATA%` except the temp folder, not in `~/.config/jamarq`, and not through a folder named `Keeplight`. `KEEPLIGHT_DATA` is its older name and still works. |
 | `KEEPLIGHT_OPENRGB` | A fake OpenRGB on a loopback port the test owns, never 6742. `cargo run -p keeplight-core --features testing --example fake-openrgb` prints one. |
 | `KEEPLIGHT_STARTUP_NAME` | A test name such as `Keeplight-smoke-1`, never `Keeplight` or `Keeplight Dev`. |
 | `KEEPLIGHT_NETWORK` | Unset or `offline`; `live` is refused. |
 | `KEEPLIGHT_SECRETS` | Unset or `memory`. Keeplight keeps no secrets; the name is the fleet's. |
+
+The data folder rules every JAMARQ app shares come from the app kit's `scratch-guard`, copied unchanged into `crates/core/src/scratch_guard/` with its record `crates/core/scratch-guard.sha256` (its test `this_copy_matches_its_record` fails on any edit; change `jamarq-app-kit` and copy both again). From it, a dev build also never uses a data folder through a folder named `Keeplight`, scratch or not.
 
 To try a dev build on the real lights, by hand: `$env:KEEPLIGHT_SCRATCH = '0'; $env:KEEPLIGHT_NETWORK = 'live'; cargo run -p keeplight`. A test that needs the real thing is `#[ignore]` and named `live_*`. Every front end limits its data folder to the current user when it starts: one access entry, inherited, nothing from the parent folder.
 

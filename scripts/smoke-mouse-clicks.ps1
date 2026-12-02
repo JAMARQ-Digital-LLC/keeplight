@@ -19,7 +19,7 @@ $exePath = (Resolve-Path $Exe).Path
 foreach ($installed in "$env:LOCALAPPDATA\Programs\Keeplight", "$env:ProgramFiles\Keeplight", "${env:ProgramFiles(x86)}\Keeplight") {
     if ($exePath.StartsWith("$installed\", [StringComparison]::OrdinalIgnoreCase)) { throw "refusing the installed Keeplight at $exePath; pass a build from target\" }
 }
-Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
+Add-Type -AssemblyName System.Drawing, UIAutomationClient, UIAutomationTypes
 Add-Type @"
 using System; using System.Runtime.InteropServices;
 public static class SmokeClicks {
@@ -30,6 +30,7 @@ public static class SmokeClicks {
   [StructLayout(LayoutKind.Sequential)] public struct RECT { public int L, T, R, B; }
   [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out RECT r);
   [DllImport("user32.dll")] public static extern bool SetProcessDpiAwarenessContext(IntPtr v);
+  [DllImport("user32.dll")] public static extern bool PrintWindow(IntPtr h, IntPtr hdc, uint flags);
 }
 "@
 [SmokeClicks]::SetProcessDpiAwarenessContext([IntPtr]-4) | Out-Null
@@ -44,6 +45,26 @@ $run = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
 $entry = "Keeplight-smoke-$PID"
 function Entry($name) { (Get-ItemProperty -Path $run -Name $name -ErrorAction SilentlyContinue).$name }
 $realBefore = Entry 'Keeplight'
+
+# Pictures of the window (only this window, through PrintWindow, never the
+# screen): the start and end of the run and any failed check. On CI they go
+# where the workflow uploads them, pass or fail.
+$shots = if ($env:RUNNER_TEMP) { Join-Path $env:RUNNER_TEMP 'smoke' } else { Join-Path $work 'shots' }
+$h = [IntPtr]::Zero
+function Save-Shot($label, $prefix = 'fail') {
+    if ($h -eq [IntPtr]::Zero) { return }
+    try {
+        $r = New-Object SmokeClicks+RECT
+        [SmokeClicks]::GetWindowRect($h, [ref]$r) | Out-Null
+        $bmp = New-Object System.Drawing.Bitmap ($r.R - $r.L), ($r.B - $r.T)
+        $g = [System.Drawing.Graphics]::FromImage($bmp); $hdc = $g.GetHdc()
+        [SmokeClicks]::PrintWindow($h, $hdc, 2) | Out-Null   # PW_RENDERFULLCONTENT
+        $g.ReleaseHdc($hdc); $g.Dispose()
+        New-Item -ItemType Directory -Force $shots | Out-Null
+        $name = ($label -replace '[^A-Za-z0-9]+', '-').Trim('-')
+        $bmp.Save((Join-Path $shots "$prefix-$name.png")); $bmp.Dispose()
+    } catch { "  (no screenshot: $_)" }
+}
 
 # The fake server prints its address on its first line.
 $fpsi = [System.Diagnostics.ProcessStartInfo]::new((Resolve-Path $Fake))
@@ -66,7 +87,6 @@ try {
     $psi.Environment['KEEPLIGHT_STARTUP_NAME'] = $entry
     $p = [System.Diagnostics.Process]::Start($psi)
 
-    $h = [IntPtr]::Zero
     for ($i = 0; $i -lt 50 -and $h -eq [IntPtr]::Zero; $i++) { Start-Sleep -Milliseconds 200; $p.Refresh(); $h = $p.MainWindowHandle }
     if ($h -eq [IntPtr]::Zero) { throw 'the Keeplight window did not appear' }
     [SmokeClicks]::MoveWindow($h, 60, 60, 900, 720, $true) | Out-Null
@@ -140,7 +160,7 @@ try {
         Start-Sleep -Milliseconds 600
     }
     function Check($label, [bool] $ok) {
-        if (-not $ok) { $script:failed = $true }
+        if (-not $ok) { $script:failed = $true; Save-Shot $label }
         '{0,-46} {1}' -f $label, $(if ($ok) { 'ok' } else { 'FAIL' })
     }
     function Kept {
@@ -149,6 +169,7 @@ try {
     }
 
     Check 'window lists the fake devices' (Eventually { Has 'Keep RAM stick 2' })
+    Save-Shot 'start of run' 'clicks'
     Click 'Keep RAM stick 2'
     Check 'button: Keep saves that device' (Eventually { (Kept).Count -eq 1 -and (Kept)[0].location -eq 'SMBus 0x73' })
     Check 'button: Keep turns into a Kept status' (Eventually { -not (Has 'Keep RAM stick 2') })
@@ -216,6 +237,7 @@ try {
     Click 'Set everything to green'
     function KeptGreen { @(Kept | Where-Object { ($_.colors -and $_.colors[0] -eq '#00ff40') -or ($_.mode.colors -and $_.mode.colors[0] -eq '#00ff40') }).Count }
     Check 'Set everything keeps every device in it' (Eventually { (Kept).Count -eq 4 -and (KeptGreen) -eq 4 })
+    Save-Shot 'end of run' 'clicks'
 } finally {
     Remove-ItemProperty -Path $run -Name $entry -ErrorAction SilentlyContinue
     if ($p -and -not $p.HasExited) { $p.Kill(); $p.WaitForExit() }
