@@ -79,7 +79,7 @@ Agent-facing working state. The plan page is the owner-facing view; this file ho
 
 ## Next Up
 
-Order (2026-11-29; B to E kept in the owner's 2026-11-18 order, F to K added worst-first from the 2026-11-29 codebase review against `b95434a`, L from the Batch 3 conformance PR on 2026-12-01; the owner may reorder): B, C, D, E, F, G, H, I, J, K, L. A (main builds for Atlas's Reinstall) was done 2026-11-18 in PR #35.
+Order (2026-11-29; B to E kept in the owner's 2026-11-18 order, F to K added worst-first from the 2026-11-29 codebase review against `b95434a`, L from the Batch 3 conformance PR on 2026-12-01, M added at the end by the coordinator on 2026-12-08 at the owner's word; the owner may reorder): B, C, D, E, F, G, H, I, J, K, L, M. A (main builds for Atlas's Reinstall) was done 2026-11-18 in PR #35.
 
 ### B. Stage 06, the case map
 
@@ -124,6 +124,10 @@ Re-copy `crates/core/src/agent_kit/` (and `agent-kit.sha256`) once upstream `jam
 ### L. A green main build on the fleet's pins
 
 The workflow change is done (branch `chore/release-builds-fleet-pins`, 2026-12-01): `release.yml` and `main-build.yml` pin `windows-2025`, install Rust from `rust-toolchain.toml` with `rustup toolchain install` and `just` from taiki-e as CI does, and run `just release-check` before building. Left: the owner starts `main-build.yml` on main once from the Actions tab or Atlas (agent sessions don't dispatch on main), and it is green: `just release-check` passes on 0.2.0, Rust 1.100.0 builds the stamped installer, and the read-back step matches. Then drop this card. Same as vaexil-mod-manager's card U. Source: Batch 3 conformance, 2026-12-01.
+
+### M. Agent kit 11.0.0
+
+Copy `jamarq-agent-kit` 11.0.0 (tag `v11.0.0`) over Keeplight's kit 9 in `crates/core/src/agent_kit/`, and handle what the two major versions between them add: `CheckOutcome::NotChecked` and `Unknown` (10.0.0) and `Assistant::Antigravity` (11.0.0). Card C's Connect cards then come from `Assistant::ALL`, Antigravity included. Since 10.1.2 the copy also carries the upstream fixes card K waits on. Brief: `docs/feature-briefs/agent-kit-11.md`
 
 ## Context Compaction Checklist
 
