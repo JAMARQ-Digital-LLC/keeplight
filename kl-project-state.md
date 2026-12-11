@@ -1,6 +1,7 @@
 # Keeplight project state
 
 Plan artifact: https://claude.ai/artifact/PisWk9vuT3sDiHuyRxWktu
+Atlas plan: kl-plan.md
 
 History: kl-history.md
 
