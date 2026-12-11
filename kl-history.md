@@ -22,6 +22,7 @@ PR references rechecked 2026-11-23 against GitHub: 30 referenced, 30 merged; not
 
 ## Ledger
 
+- 2026-12-11: **Atlas plan file.** Docs only: added `kl-plan.md`, the owner's plain-language Atlas plan, and its line in the state file.
 - 2026-12-07: **serde_json 1.0.157** (#49). `Cargo.lock` moved `serde_json` from 1.0.154 to 1.0.157 for RUSTSEC-2026-0649 and RUSTSEC-2026-0650, which the security gate had begun to fail on. No version bump.
 - 2026-12-07: **Finished briefs moved.** Docs only: 1 finished feature brief moved to `docs/feature-briefs/done/` and the links to it updated (`docs/briefs-done`). No Next Up card named it.
 - 2026-12-05: **Yanked `pin-project-lite` replaced** (#48, `fix/yanked-pin-project-lite`). crates.io yanked 0.2.17, which Slint pulls in through `tracing`, so `security` (cargo-deny) failed with `error[yanked]`; `cargo update -p pin-project-lite` moved it to 0.2.19. Lockfile only, no version bump.
