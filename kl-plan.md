@@ -1,4 +1,5 @@
 <!-- This is Keeplight's Atlas plan: Atlas generates the facts; update this file together with kl-project-state.md. -->
+
 # Atlas Plan
 
 ## Now
