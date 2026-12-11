@@ -20,10 +20,6 @@ Keeplight is a Windows app that keeps the lights on your PC set the way you chos
 
 Next are the case map, an easy "Connect" button for Claude Code, Gemini CLI and Codex in Settings, OpenRGB 1.1, and then lighting effects such as breathing and rainbow. Behind them are six hardening cards from the November code review (installer and updater, shutdown races, the OpenRGB connection, scratch-mode guards, window fixes, safety docs) and two upkeep cards (a green main build, the kit update).
 
-## Roadmap
-
-After effects, the plan is more of the same: finer control per light, and keeping Keeplight current with OpenRGB.
-
 ## Reference
 
 - Keeplight never uses the other OpenRGB library, because its license does not fit.
